@@ -332,6 +332,10 @@ def test_fixture_scenario_shows_the_invite_and_consent_counts() -> None:
     assert actions["consent"] == {"ok": 24, "consent_required": 1}
 
 
-def test_fixture_scenario_has_no_guardrail_events() -> None:
-    """The fixture carries no guardrail event, so the section stays away."""
-    assert fixture_service().build_for_hours(24).guardrails == ()
+def test_fixture_scenario_shows_the_safety_refusal() -> None:
+    """The streamed safety refusal is one guardrail row, by kind and outcome."""
+    rows = fixture_service().build_for_hours(24).guardrails
+
+    assert [(row.kind, row.outcome, row.count) for row in rows] == [
+        ("safety", "refused", 1)
+    ]

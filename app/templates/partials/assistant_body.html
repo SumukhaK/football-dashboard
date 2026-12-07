@@ -164,6 +164,9 @@
       <p class="muted">No model calls in this window.</p>
       {% endfor %}
     </div>
+    {% if model.streaming.has_streams %}
+    <p class="muted streaming-note">For streamed answers, a model call's time is the wait for its first piece. A stream that breaks after that is counted under 'Streams that ended without an answer', not here.</p>
+    {% endif %}
   </section>
 
   <section class="page-section" aria-label="Tools">

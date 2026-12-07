@@ -111,8 +111,10 @@ class Request:
         return cls(ids.hex(32), ids.hex(32), ids.hex(16), method, route, user_ref)
 
 
-def severity(event: str, attributes: dict[str, Any]) -> str:
+def severity(event: str | None, attributes: dict[str, Any]) -> str:
     """Return the severity the contract gives ``event`` with these attributes."""
+    if event is None:
+        return "INFO"
     if event in _FIXED_SEVERITY:
         return _FIXED_SEVERITY[event]
     if event in ("http.request", "app.error"):
@@ -129,19 +131,20 @@ def severity(event: str, attributes: dict[str, Any]) -> str:
 
 def log_line(
     moment: datetime,
-    event: str,
+    event: str | None,
     message: str,
     attributes: dict[str, Any],
     *,
     logger: str,
     request: Request | None = None,
     span_id: str | None = None,
+    level: str | None = None,
 ) -> Line:
     """Return one log line in the contract's field order."""
     trace_id = request.trace_id if request else None
     return {
         "timestamp": stamp(moment),
-        "severity": severity(event, attributes),
+        "severity": level or severity(event, attributes),
         "message": message,
         "logger": logger,
         "event": event,

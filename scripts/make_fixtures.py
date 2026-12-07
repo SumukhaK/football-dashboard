@@ -7,7 +7,8 @@ every run. The story it tells, all on 2026-10-07/08 UTC:
 - the 04:00 refresh fails and falls back to the old data, and the 05:00 one works;
 - revision 00042 starts at 06:00 with every component loaded;
 - one chat retries Ollama twice then answers, one gives up after three attempts;
-- eight streamed chats report a first word, one of them after 11.2 s;
+- eight streamed chats report a first word, one of them after 11.2 s; one is
+  refused by the safety check and one fails mid-answer with no answer line;
 - one account is locked out after five failed sign-ins (03:12);
 - one client is rate limited in a burst (11:40);
 - the instance runs out of memory at 17:42.
@@ -69,6 +70,8 @@ STREAM_STARTS = (
     datetime(2026, 10, 8, 10, 10, tzinfo=UTC),
     datetime(2026, 10, 8, 12, 5, tzinfo=UTC),
     datetime(2026, 10, 8, 13, 40, tzinfo=UTC),
+    datetime(2026, 10, 8, 14, 55, tzinfo=UTC),
+    datetime(2026, 10, 8, 16, 20, tzinfo=UTC),
 )
 LOCKOUT_AT = datetime(2026, 10, 8, 3, 12, tzinfo=UTC)
 ACCOUNT_SCENARIOS_AT = datetime(2026, 10, 7, 21, 0, tzinfo=UTC)

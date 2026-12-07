@@ -76,7 +76,7 @@ def test_every_chat_has_its_trace(
         and line["attributes"]["route"] in CHAT_ROUTES
     ]
     traces = {trace["trace_id"]: trace for trace in files["traces.json"]}
-    assert len(chats) == len(traces) == 18
+    assert len(chats) == len(traces) == 20
     assert {chat["trace_id"] for chat in chats} == set(traces)
 
 
@@ -145,6 +145,34 @@ def test_a_chat_gives_up(requests: dict[str, list[dict[str, Any]]]) -> None:
     assert len(gave_up) == 1
     calls = _events(gave_up[0], "dependency.call")
     assert all(call["attributes"]["status"] != "ok" for call in calls[1:])
+
+
+def test_one_streamed_chat_ended_without_an_answer(
+    requests: dict[str, list[dict[str, Any]]],
+) -> None:
+    """Ten streams: eight answers, one safety refusal, one mid-stream failure."""
+    streams = [
+        group
+        for group in requests.values()
+        if _events(group, "http.request")
+        and _events(group, "http.request")[0]["attributes"]["route"]
+        == "/v2/assistant/chat/stream"
+    ]
+    unfinished = [
+        group
+        for group in streams
+        if not _events(group, "assistant.answer")
+        and not any(
+            event["attributes"].get("kind") == "safety"
+            for event in _events(group, "guardrail.event")
+        )
+    ]
+    assert len(streams) == 10
+    assert len(unfinished) == 1
+    assert any(
+        line["event"] is None and line["severity"] == "WARNING"
+        for line in unfinished[0]
+    )
 
 
 def test_failed_refresh_then_fallback(lines: list[dict[str, Any]]) -> None:

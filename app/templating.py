@@ -12,7 +12,14 @@ from app.domain.models import LocalReadStats
 from app.overview_context import overview_refresh_url, release_url
 from app.routers import NAVIGATION, NavItem, NavSection
 from app.services.currency import inr_amount
-from app.services.labels import IST, format_duration_ms, window_span
+from app.services.labels import (
+    IST,
+    format_duration_ms,
+    window_span,
+)
+from app.services.labels import (
+    ist_time as _ist_time,
+)
 from app.services.source_status import LOCAL_ONLY_NOTE, SourceStatusService
 from app.view_context import quick_url, scope_context, scope_url
 
@@ -45,10 +52,8 @@ def _offered(item: NavItem, config: object) -> bool:
 
 
 def ist_time(moment: datetime | None) -> str:
-    """A short India timestamp, for example '21 Oct 00:15 IST'."""
-    if moment is None:
-        return ""
-    return moment.astimezone(IST).strftime("%d %b %H:%M IST")
+    """A short India timestamp, or an empty string when the moment is missing."""
+    return "" if moment is None else _ist_time(moment)
 
 
 def ist_clock(moment: datetime | None) -> str:

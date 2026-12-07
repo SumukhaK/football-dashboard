@@ -21,7 +21,7 @@ from scripts.fixture_chats import (
     route_check,
     tool_call,
 )
-from scripts.fixture_core import CHAT_STREAM_ROUTE, Ids, Line, milliseconds
+from scripts.fixture_core import CHAT_STREAM_ROUTE, Ids, Line, log_line, milliseconds
 
 # (path, tools, ttft_ms, minimum whole-answer duration in ms)
 STREAM_PLANS: tuple[tuple[str, tuple[str, ...], int, int], ...] = (
@@ -54,16 +54,56 @@ def _plan(
     return chat.answer(200, None)
 
 
+def _failed(chat: Chat) -> tuple[list[Line], dict[str, Any]]:
+    """The model stream breaks after the answer started; no answer line."""
+    route_check(chat, matched=False)
+    retrieve(chat, top_score=0.78)
+    generate(chat, 1)
+    chat.wait(40)
+    chat.lines.append(
+        log_line(
+            chat.now,
+            None,
+            "Assistant stream failed: WorkersAIError",
+            {},
+            logger="backend.app.services.chat_stream_service",
+            request=chat.request,
+            span_id=chat.root.span_id,
+            level="WARNING",
+        )
+    )
+    return chat.answer(200, None)
+
+
+def _refused(chat: Chat) -> tuple[list[Line], dict[str, Any]]:
+    """The safety check refuses the question, so no answer line is written."""
+    chat.wait(5)
+    chat.log(
+        "guardrail.event",
+        "Safety check refused the question",
+        chat.root,
+        kind="safety",
+        outcome="refused",
+        categories=["S1"],
+    )
+    return chat.answer(200, None)
+
+
+_SPECIALS = (_failed, _refused)
+
+
 def stream_chats(
     ids: Ids,
     rng: random.Random,
     users: tuple[str, ...],
     starts: tuple[datetime, ...],
 ) -> tuple[list[Line], list[dict[str, Any]]]:
-    """Return the lines and traces of the eight sample streamed chats."""
+    """Return the lines and traces of the ten sample streamed chats."""
     lines: list[Line] = []
     traces: list[dict[str, Any]] = []
-    for index, (plan, moment) in enumerate(zip(STREAM_PLANS, starts, strict=True)):
+    for index, (plan, moment) in enumerate(
+        zip(STREAM_PLANS, starts[: len(STREAM_PLANS)], strict=True)
+    ):
         chat = Chat(
             ids,
             rng,
@@ -72,6 +112,17 @@ def stream_chats(
             route=CHAT_STREAM_ROUTE,
         )
         chat_lines, trace = _plan(chat, plan)
+        lines += chat_lines
+        traces.append(trace)
+    for index, special in enumerate(_SPECIALS, start=len(STREAM_PLANS)):
+        chat = Chat(
+            ids,
+            rng,
+            starts[index],
+            users[index % len(users)],
+            route=CHAT_STREAM_ROUTE,
+        )
+        chat_lines, trace = special(chat)
         lines += chat_lines
         traces.append(trace)
     return lines, traces

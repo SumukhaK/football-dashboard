@@ -28,6 +28,7 @@ from .assistant_helpers import (
     fixture_service,
     make_service,
     retry_line,
+    stream_request_line,
     tool_line,
 )
 
@@ -71,6 +72,9 @@ def test_fixture_shows_the_split_the_tool_error_and_the_gave_up_request() -> Non
     assert model.streaming.not_streamed == 7
     assert model.streaming.first_word_p95_ms == 11228
     assert model.streaming.slow is True
+    assert model.unfinished.streams == 10
+    assert model.unfinished.unfinished == 1
+    assert model.unfinished.rate == 0.1
     assert model.truncated is False
 
 
@@ -130,7 +134,7 @@ def test_every_read_names_its_events_and_the_window() -> None:
     source = SpySource([])
     make_service(source).build(WINDOW)
 
-    assert len(source.queries) == 3
+    assert len(source.queries) == 4
     for query in source.queries:
         assert query.events
         assert query.window == WINDOW
@@ -142,7 +146,63 @@ def test_every_read_names_its_events_and_the_window() -> None:
         "retry",
         "fallback",
         "dependency.call",
+        "http.request",
     }
+
+
+def test_the_stream_read_asks_only_for_2xx_stream_requests() -> None:
+    """Read A names the stream route and its successful status band."""
+    source = SpySource([])
+    make_service(source).build(WINDOW)
+
+    stream_read = source.queries[3]
+    assert stream_read.events == ("http.request",)
+    assert stream_read.route == "/v2/assistant/chat/stream"
+    assert stream_read.min_status == 200 and stream_read.max_status == 300
+
+
+def test_read_b_is_not_made_without_a_candidate() -> None:
+    """An answered stream leaves no candidate, so no follow-up read is spent."""
+    request = stream_request_line(WINDOW.start + timedelta(minutes=1))
+    answer = answer_line(
+        WINDOW.start + timedelta(minutes=2), request_id=request.request_id or ""
+    )
+    source = SpySource([request, answer])
+    make_service(source).build(WINDOW)
+
+    assert len(source.queries) == 4
+
+
+def test_read_b_uses_request_ids_and_a_widened_window() -> None:
+    """An answer just before the window is found by the follow-up read."""
+    request = stream_request_line(WINDOW.start + timedelta(minutes=1), "rid-boundary")
+    answer = answer_line(
+        WINDOW.start - timedelta(minutes=2),
+        request_id="rid-boundary",
+        streamed=True,
+        ttft_ms=900,
+    )
+    source = SpySource([request, answer])
+    model = make_service(source).build(WINDOW)
+
+    assert len(source.queries) == 5
+    follow_up = source.queries[4]
+    assert follow_up.events == ("assistant.answer", "guardrail.event")
+    assert follow_up.request_ids == ("rid-boundary",)
+    assert follow_up.window.start == WINDOW.start - timedelta(minutes=5)
+    assert follow_up.window.end == WINDOW.end
+    assert model.unfinished.unfinished == 0
+
+
+def test_an_open_stream_is_counted_and_linked() -> None:
+    """A 2xx stream with no answer is visible on the model."""
+    request = stream_request_line(WINDOW.start + timedelta(minutes=1), "rid-open")
+    model = make_service(ListSource([request])).build(WINDOW)
+
+    assert model.unfinished.streams == 1
+    assert model.unfinished.unfinished == 1
+    assert model.unfinished.rate == 1
+    assert model.unfinished.newest[0].link == "/requests/rid-open"
 
 
 def test_a_read_at_the_limit_is_flagged_as_truncated() -> None:
