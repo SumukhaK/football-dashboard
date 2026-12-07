@@ -9,7 +9,7 @@ def test_contract_loads() -> None:
     """Load the telemetry contract and verify basic structure."""
     contract = load_contract()
     assert contract is not None
-    assert contract.version == "1.1.0"
+    assert contract.version == "1.2.0"
     assert "common_fields" in contract.__dict__
     assert "components" in contract.__dict__
     assert "events" in contract.__dict__
@@ -32,7 +32,7 @@ def test_validate_valid_event() -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
@@ -64,7 +64,7 @@ def test_validate_invalid_event_missing_field() -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
@@ -94,7 +94,7 @@ def test_validate_event_with_none_attributes() -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
@@ -107,10 +107,10 @@ def test_validate_event_with_none_attributes() -> None:
     validate_event(contract, event)
 
 
-def test_contract_1_1_0_allows_user_ref_on_assistant_turns() -> None:
-    """Contract 1.1.0 lets every assistant turn and guardrail event carry user_ref."""
+def test_contract_1_2_0_allows_user_ref_on_assistant_turns() -> None:
+    """Contract 1.2.0 lets every assistant turn and guardrail event carry user_ref."""
     contract = load_contract()
-    assert contract.version == "1.1.0"
+    assert contract.version == "1.2.0"
     for event in (
         "http.request",
         "assistant.answer",
@@ -121,8 +121,8 @@ def test_contract_1_1_0_allows_user_ref_on_assistant_turns() -> None:
         assert "user_ref" in contract.events[event]["optional"], event
 
 
-def test_validate_event_rejects_a_mismatched_contract_version() -> None:
-    """A line announcing a different contract version is not one we can read."""
+def test_validate_event_rejects_a_mismatched_major_version() -> None:
+    """A line from another major version is not one we can read."""
     contract = load_contract()
     event = {
         "timestamp": "2026-10-08T18:32:27.123Z",
@@ -137,7 +137,7 @@ def test_validate_event_rejects_a_mismatched_contract_version() -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.0.0",
+        "contract_version": "2.0.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
@@ -170,7 +170,7 @@ def test_validate_event_rejects_malformed_attributes(bad_attributes: object) -> 
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": bad_attributes,
     }
     with pytest.raises(ContractError, match="attributes"):
@@ -197,7 +197,7 @@ def test_validate_event_rejects_malformed_event_type(bad_event: object) -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
@@ -237,7 +237,7 @@ def test_validate_event_rejects_unusable_timestamp(bad_ts: object) -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
@@ -274,7 +274,7 @@ def test_validate_event_accepts_valid_aware_timestamp(valid_ts: str) -> None:
         "service": "football-api",
         "revision": "rev_001",
         "api_version": "2.0.0",
-        "contract_version": "1.1.0",
+        "contract_version": "1.2.0",
         "attributes": {
             "method": "GET",
             "route": "/v2/teams/{team}/outlook",
