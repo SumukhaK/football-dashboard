@@ -9,8 +9,9 @@ values of `contract/telemetry-events.json` and `guide/telemetry-contract.md`.
 - **events.jsonl**: about 3,200 log lines, one JSON object per line, sorted by
   time. Every line of a request shares its `request_id` and `trace_id`. Lines
   outside requests (startups, refreshes, data freshness) have neither.
-- **traces.json**: the traces of the 10 assistant chats in `events.jsonl`,
-  with the span names from contract section 4. Retries are `retry` span events.
+- **traces.json**: the traces of the 18 assistant chats in `events.jsonl` (ten
+  on `/v2/assistant/chat`, eight on `/v2/assistant/chat/stream`), with the span
+  names from contract section 4. Retries are `retry` span events.
 - **error_groups.json**: the crashes and 5xx errors in `events.jsonl`, grouped
   by exception type (4 groups).
 - **platform_events.json**: Cloud Run events: an instance start for each
@@ -29,6 +30,9 @@ values of `contract/telemetry-events.json` and `guide/telemetry-contract.md`.
 - Revision `football-api-00042-wum` starts at 06:00 with every component loaded.
 - One chat retries Ollama twice then answers, one gives up after three
   attempts, one hits the tool round limit and answers without tools.
+- Eight chats after 06:00 stream their answer and report a first word: four
+  model-path answers around 1.1 to 1.5 s, three tool answers around 2.2 to 3.7 s,
+  and one slow tool answer at 11.2 s.
 - One account is locked out after five failed sign-ins (03:12).
 - One client is rate limited in a burst of 30 requests (11:40).
 - The instance runs out of memory at 17:42.

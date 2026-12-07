@@ -234,6 +234,20 @@ def test_ids_have_the_contract_format(lines: list[dict[str, Any]]) -> None:
         assert line["logging.googleapis.com/trace"].endswith(line["trace_id"])
 
 
+def test_streaming_fields_are_typed_on_every_answer(
+    lines: list[dict[str, Any]],
+) -> None:
+    """Every answer reports a bool and a nullable integer for the 1.2.0 fields."""
+    answers = [line for line in lines if line["event"] == "assistant.answer"]
+    assert answers
+    for line in answers:
+        attributes = line["attributes"]
+        assert isinstance(attributes["streamed"], bool)
+        ttft = attributes["ttft_ms"]
+        assert ttft is None or (isinstance(ttft, int) and not isinstance(ttft, bool))
+    assert {line["attributes"]["streamed"] for line in answers} == {True, False}
+
+
 def test_lines_declare_the_loaded_contract_version(lines: list[dict[str, Any]]) -> None:
     """Every generated line carries the version of the contract it follows."""
     version = _contract().version

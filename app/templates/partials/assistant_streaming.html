@@ -1,0 +1,51 @@
+<section class="page-section" aria-label="Streaming">
+  <h2>Streaming</h2>
+  <div class="card">
+    {% if model.streaming.has_streams %}
+    <p class="card-lead muted streaming-lead">
+      {{ model.streaming.streamed }} of {{ model.answers }} answers were streamed
+      ({{ "%.0f" | format(model.streaming.share * 100) }}%). First word p50
+      {{ model.streaming.first_word_p50_label }}, p95
+      <span class="{% if model.streaming.slow %}slow{% endif %}">{{ model.streaming.first_word_p95_label }}</span>.
+    </p>
+    <div class="table-scroll">
+      <table class="answered-table streaming-table">
+        <thead>
+          <tr>
+            <th>Path</th>
+            <th class="num">Streamed answers</th>
+            <th class="num">First word p50</th>
+            <th class="num">First word p95</th>
+            <th class="num">Whole answer p50</th>
+            <th class="num">Whole answer p95</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in model.streaming.rows %}
+          <tr>
+            <td><span class="path-dot path-seg-{{ row.tone }}" aria-hidden="true"></span>{{ row.label }}</td>
+            <td class="num">{{ row.streamed_answers }}</td>
+            <td class="num">{{ row.first_word_p50_label }}</td>
+            <td class="num{% if row.slow %} slow{% endif %}">{{ row.first_word_p95_label }}</td>
+            <td class="num">{{ row.whole_p50_label }}</td>
+            <td class="num">{{ row.whole_p95_label }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if model.streaming.no_text > 0 %}
+    <p class="muted streaming-note">
+      {{ model.streaming.no_text }} streamed answers sent no text before finishing.
+    </p>
+    {% endif %}
+    <p class="muted streaming-note">
+      First word is measured on the server, from the question arriving to the
+      first piece of text sent. It waits for the safety check, retrieval and any
+      tool calls, so answers that use tools start later.
+    </p>
+    {% else %}
+    <p class="muted">No streamed answers in this window. Streaming needs backend 2.7.0 or later and an app version that uses it.</p>
+    {% endif %}
+  </div>
+</section>

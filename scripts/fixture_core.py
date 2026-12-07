@@ -21,6 +21,7 @@ SERVICE = "football-api"
 API_VERSION = "2.0.0"
 CONTRACT_VERSION = "1.2.0"
 CHAT_ROUTE = "/v2/assistant/chat"
+CHAT_STREAM_ROUTE = "/v2/assistant/chat/stream"
 CHAT_MODEL = "qwen2.5:7b-instruct"
 COMPETITIONS = ("Premier League", "Bundesliga", "La Liga", "Serie A", "Ligue 1")
 

@@ -55,22 +55,27 @@ class Chat:
     """Builds one chat request's lines and spans on a moving clock."""
 
     def __init__(
-        self, ids: Ids, rng: random.Random, moment: datetime, user: str
+        self,
+        ids: Ids,
+        rng: random.Random,
+        moment: datetime,
+        user: str,
+        route: str = CHAT_ROUTE,
     ) -> None:
-        """Start a chat for ``user`` at ``moment``."""
+        """Start a chat for ``user`` at ``moment`` on ``route``."""
         self._ids = ids
         self.rng = rng
-        self.request = Request.new(ids, "POST", CHAT_ROUTE, user)
+        self.request = Request.new(ids, "POST", route, user)
         self.started = moment
         self.now = moment
         self.lines: list[Line] = []
         self.root = _Span(
             self.request.span_id,
             None,
-            f"POST {CHAT_ROUTE}",
+            f"POST {route}",
             moment,
             moment,
-            {"http.request.method": "POST", "http.route": CHAT_ROUTE},
+            {"http.request.method": "POST", "http.route": route},
         )
         self.spans = [self.root]
 
@@ -219,26 +224,53 @@ def generate(
     return answered
 
 
-def _answer_line(
-    chat: Chat, path: str, retrieved: int, top_score: float | None, tool_rounds: int
+def answer_line(
+    chat: Chat,
+    path: str,
+    retrieved: int,
+    top_score: float | None,
+    tool_rounds: int,
+    *,
+    streamed: bool = False,
+    ttft_ms: int | None = None,
 ) -> None:
-    by_model = path != "router"
+    """Log one answer, with the 1.2.0 streaming fields every v2.7.0 line carries."""
+    attributes = _answer_attributes(
+        chat, path, retrieved, top_score, tool_rounds, by_model=path != "router"
+    )
     chat.log(
         "assistant.answer",
         f"Chat answered on the {path} path",
         chat.root,
-        path=path,
-        question_chars=chat.rng.randint(18, 160),
-        retrieved_count=retrieved,
-        top_score=top_score,
-        confidence=round(top_score or 0.9, 2) if by_model else 0.95,
-        tool_rounds=tool_rounds,
-        model=CHAT_MODEL,
-        prompt_tokens=chat.rng.randint(900, 2400) if by_model else None,
-        completion_tokens=chat.rng.randint(80, 320) if by_model else None,
-        cost_usd=None,
-        duration_ms=round((chat.now - chat.started).total_seconds() * 1000),
+        **attributes,
+        streamed=streamed,
+        ttft_ms=ttft_ms,
     )
+
+
+def _answer_attributes(
+    chat: Chat,
+    path: str,
+    retrieved: int,
+    top_score: float | None,
+    tool_rounds: int,
+    *,
+    by_model: bool,
+) -> dict[str, Any]:
+    """The answer's contract fields, before the 1.2.0 streaming pair."""
+    return {
+        "path": path,
+        "question_chars": chat.rng.randint(18, 160),
+        "retrieved_count": retrieved,
+        "top_score": top_score,
+        "confidence": round(top_score or 0.9, 2) if by_model else 0.95,
+        "tool_rounds": tool_rounds,
+        "model": CHAT_MODEL,
+        "prompt_tokens": chat.rng.randint(900, 2400) if by_model else None,
+        "completion_tokens": chat.rng.randint(80, 320) if by_model else None,
+        "cost_usd": None,
+        "duration_ms": round((chat.now - chat.started).total_seconds() * 1000),
+    }
 
 
 def degraded(chat: Chat) -> tuple[list[Line], dict[str, Any]]:
@@ -269,7 +301,7 @@ def with_tools(chat: Chat, tools: tuple[str, ...]) -> tuple[list[Line], dict[str
     for tool in tools:
         tool_call(chat, tool)
     generate(chat, 2)
-    _answer_line(chat, "model_with_tools", 5, 0.78, 1)
+    answer_line(chat, "model_with_tools", 5, 0.78, 1)
     return chat.answer(200, None)
 
 
@@ -285,7 +317,7 @@ def model_only(
             app_error_line(chat.now, chat.request, 503, error, _NOT_AVAILABLE)
         )
         return chat.answer(503, error)
-    _answer_line(chat, "model", 5, top_score, 0)
+    answer_line(chat, "model", 5, top_score, 0)
     if top_score < 0.4:
         chat.log(
             "assistant.abstain",
@@ -300,7 +332,7 @@ def season_router(chat: Chat) -> tuple[list[Line], dict[str, Any]]:
     """The season router answers with a tool and no model call."""
     route_check(chat, matched=True)
     tool_call(chat, "league_table")
-    _answer_line(chat, "router", 0, None, 0)
+    answer_line(chat, "router", 0, None, 0)
     return chat.answer(200, None)
 
 
@@ -323,7 +355,7 @@ def tool_limit(chat: Chat) -> tuple[list[Line], dict[str, Any]]:
         cause="tool_round_limit",
     )
     generate(chat, 4)
-    _answer_line(chat, "model_with_tools", 5, 0.66, 3)
+    answer_line(chat, "model_with_tools", 5, 0.66, 3)
     return chat.answer(200, None)
 
 

@@ -120,6 +120,8 @@
     </div>
   </section>
 
+  {% include "partials/assistant_streaming.html" %}
+
   <section class="page-section" aria-label="Model calls">
     <h2>Model calls</h2>
     <div class="call-blocks">
@@ -204,6 +206,9 @@
             {% else %}<span class="slow-name">{{ row.label }}</span>{% endif %}
             <span class="slow-bar" aria-hidden="true"><span style="width: {{ "%.1f" | format(row.bar_pct) }}%"></span></span>
             <span class="slow-time">{{ row.duration_label }}</span>
+            {% if row.first_word_label != "—" %}
+            <span class="slow-first">first word {{ row.first_word_label }}</span>
+            {% endif %}
           </li>
           {% endfor %}
         </ul>

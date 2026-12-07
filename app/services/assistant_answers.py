@@ -11,7 +11,6 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from app.domain.assistant import (
-    PATH_ORDER,
     SLOW_ANSWER_MS,
     AbstentionRow,
     AnsweredPathRow,
@@ -21,19 +20,17 @@ from app.domain.assistant import (
     TokenSummary,
 )
 from app.domain.models import TelemetryEvent
+from app.services.assistant_streaming import first_word_label
 from app.services.events import duration_ms, text
 from app.services.labels import display_name, format_duration_ms
 from app.services.links import request_detail_link
+from app.services.path_tones import path_key, path_tone
 from app.services.stats import percentile, rate
 
 # The slowest-answers table shows this many rows, so the page stays scannable.
 TOP_ANSWERS = 10
 
 UNKNOWN = "<unknown>"
-
-# The colour a path's slice and legend marker use, in contract order, so the
-# stacked bar and the table agree whichever paths the window holds.
-PATH_TONES: tuple[str, ...] = ("accent", "4xx", "ok", "p50")
 
 
 def path_rows(answers: Sequence[TelemetryEvent]) -> tuple[PathAnswerRow, ...]:
@@ -46,7 +43,7 @@ def path_rows(answers: Sequence[TelemetryEvent]) -> tuple[PathAnswerRow, ...]:
         PathAnswerRow(
             path=path, answers=counts[path], share=rate(counts[path], len(answers))
         )
-        for path in sorted(counts, key=_path_key)
+        for path in sorted(counts, key=path_key)
     )
 
 
@@ -81,7 +78,7 @@ def latency_rows(answers: Sequence[TelemetryEvent]) -> tuple[LatencyRow, ...]:
         )
         for path, values in by_path.items()
     ]
-    rows.sort(key=lambda row: _path_key(row.path))
+    rows.sort(key=lambda row: path_key(row.path))
     return tuple(rows)
 
 
@@ -98,7 +95,7 @@ def answered_path_rows(
         AnsweredPathRow(
             path=row.path,
             label=display_name(row.path),
-            tone=_path_tone(index),
+            tone=path_tone(index),
             answers=row.answers,
             share=row.share,
             share_pct=(row.share or 0.0) * 100.0,
@@ -123,11 +120,6 @@ def _p50(row: LatencyRow | None) -> float | None:
 def _p95(row: LatencyRow | None) -> float | None:
     """A measured row's p95, or None when the path reported no duration."""
     return row.p95_ms if row is not None else None
-
-
-def _path_tone(index: int) -> str:
-    """The stacked bar's colour for the path at this position."""
-    return PATH_TONES[index % len(PATH_TONES)]
 
 
 def token_summary(answers: Sequence[TelemetryEvent], key: str) -> TokenSummary:
@@ -176,6 +168,7 @@ def _slowest_row(answer: TelemetryEvent, longest: float) -> SlowestAnswer:
         duration_label=format_duration_ms(value),
         bar_pct=(value / longest * 100.0) if value is not None and longest else 0.0,
         link=request_detail_link(request_id) if request_id else "",
+        first_word_label=first_word_label(answer),
     )
 
 
@@ -203,9 +196,3 @@ def _numbers(answers: Sequence[TelemetryEvent], key: str) -> list[float]:
         if isinstance(value := answer.attributes.get(key), (int, float))
         and not isinstance(value, bool)
     ]
-
-
-def _path_key(path: str) -> tuple[int, str]:
-    """Sort the contract's paths first, in order, then any other path by name."""
-    rank = PATH_ORDER.index(path) if path in PATH_ORDER else len(PATH_ORDER)
-    return (rank, path)

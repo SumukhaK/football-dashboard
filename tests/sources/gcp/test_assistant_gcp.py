@@ -124,15 +124,17 @@ def test_the_fixture_day_reads_the_same_through_cloud_logging(
     client = fixture_client(fixture_lines)
     model = build_model(client)
 
-    assert model.answers == 7
+    assert model.answers == 15
     assert {row.path: row.answers for row in model.by_path} == {
         "router": 1,
-        "model": 3,
-        "model_with_tools": 3,
+        "model": 7,
+        "model_with_tools": 7,
     }
     tools = {row.tool: row for row in model.tools}
     assert tools["predict_match"].errors == 1
     calls = {row.dependency: row for row in model.model_calls}
     assert calls["ollama_chat"].retries == 4
     assert [item.request_id for item in calls["ollama_chat"].gave_up] == [GAVE_UP]
+    assert model.streaming.streamed == 8
+    assert model.streaming.first_word_p95_ms == 11228
     assert model.truncated is False

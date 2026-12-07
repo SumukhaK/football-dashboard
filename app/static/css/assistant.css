@@ -70,7 +70,8 @@
   text-align: right;
 }
 
-.answered-table td.slow {
+.answered-table td.slow,
+.streaming-lead .slow {
   color: var(--fail);
   font-weight: 600;
 }
@@ -203,7 +204,7 @@
 
 .slow-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(60px, 40%) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(60px, 40%) auto auto;
   align-items: center;
   gap: 10px;
   padding: 7px 0;
@@ -234,6 +235,17 @@
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.slow-first {
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.streaming-note {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
 }
 
 .fallback-row {

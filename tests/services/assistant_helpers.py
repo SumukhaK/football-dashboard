@@ -42,8 +42,25 @@ def answer_line(
     completion_tokens: int | None = 20,
     cost_usd: float | None = None,
     top_score: float | None = 0.7,
+    streamed: bool | None = None,
+    ttft_ms: int | None = None,
 ) -> TelemetryEvent:
-    """Build an assistant.answer line with the contract's fields."""
+    """Build an assistant.answer line with the contract's fields.
+
+    ``streamed`` left as None omits both 1.2.0 streaming fields, as a pre-2.7.0
+    line does; True or False adds both, with ``ttft_ms`` beside it.
+    """
+    attributes = _answer_fields(
+        path,
+        duration_ms,
+        tool_rounds,
+        prompt_tokens,
+        completion_tokens,
+        cost_usd,
+        top_score,
+        streamed,
+        ttft_ms,
+    )
     return TelemetryEvent(
         timestamp=moment,
         severity="INFO",
@@ -53,20 +70,39 @@ def answer_line(
         trace_id=None,
         span_id=None,
         revision=None,
-        attributes={
-            "path": path,
-            "question_chars": 40,
-            "retrieved_count": 3,
-            "top_score": top_score,
-            "confidence": 0.8,
-            "tool_rounds": tool_rounds,
-            "model": "qwen2.5:7b-instruct",
-            "prompt_tokens": prompt_tokens,
-            "completion_tokens": completion_tokens,
-            "cost_usd": cost_usd,
-            "duration_ms": duration_ms,
-        },
+        attributes=attributes,
     )
+
+
+def _answer_fields(
+    path: str,
+    duration_ms: float | None,
+    tool_rounds: int,
+    prompt_tokens: int | None,
+    completion_tokens: int | None,
+    cost_usd: float | None,
+    top_score: float | None,
+    streamed: bool | None,
+    ttft_ms: int | None,
+) -> dict[str, object]:
+    """One answer's attributes, with the streaming pair only when it is named."""
+    fields: dict[str, object] = {
+        "path": path,
+        "question_chars": 40,
+        "retrieved_count": 3,
+        "top_score": top_score,
+        "confidence": 0.8,
+        "tool_rounds": tool_rounds,
+        "model": "qwen2.5:7b-instruct",
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "cost_usd": cost_usd,
+        "duration_ms": duration_ms,
+    }
+    if streamed is not None:
+        fields["streamed"] = streamed
+        fields["ttft_ms"] = ttft_ms
+    return fields
 
 
 def abstain_line(

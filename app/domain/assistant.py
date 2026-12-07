@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.domain.assistant_streaming import StreamingSummary
 from app.domain.models import TimeWindow
 
 # The answer paths the contract names, in the order the stacked bar shows them.
@@ -23,6 +24,11 @@ FAILURE_STATUSES: tuple[str, ...] = ("timeout", "http_error", "connection_error"
 
 # A p95 over this many milliseconds is called out as a slow answer.
 SLOW_ANSWER_MS = 30000
+
+# The backend sends a keep-alive SSE comment after every 10 s without an event
+# and the app's read timeout is 30 s, so a first word after 10 s means the user
+# watched the typing dots long enough that keep-alives were needed.
+SLOW_FIRST_WORD_MS = 10000
 
 
 @dataclass(frozen=True)
@@ -164,6 +170,7 @@ class SlowestAnswer:
     duration_label: str
     bar_pct: float
     link: str
+    first_word_label: str = "—"
 
 
 @dataclass(frozen=True)
@@ -191,6 +198,7 @@ class AssistantModel:
     cost_per_answer_label: str
     cost_conversion_note: str | None
     slowest: tuple[SlowestAnswer, ...]
+    streaming: StreamingSummary
     truncated: bool = False
     limit: int = 0
 
