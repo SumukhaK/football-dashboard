@@ -61,6 +61,28 @@ def test_the_file_is_read_with_the_contracts_own_reading(
     assert found[0].trace_id == "923a736994e3bf911a61dbe22e44158b"
 
 
+def test_a_file_mixing_minor_versions_keeps_readable_lines(
+    tmp_path: Path, contract: Contract
+) -> None:
+    """Older and current minors load; a newer minor is counted, naming the version."""
+    older = json.loads(request_line("req-00000001"))
+    current = json.loads(request_line("req-00000002"))
+    current["contract_version"] = "1.2.0"
+    newer = json.loads(request_line("req-00000003"))
+    newer["contract_version"] = "1.3.0"
+    path = write_log(
+        tmp_path / "api.jsonl",
+        [json.dumps(line) for line in (older, current, newer)],
+    )
+    source = make_source(path, contract)
+    found = source.events(EVERYTHING)
+    assert {event.request_id for event in found} == {"req-00000001", "req-00000002"}
+    stats = source.read_stats()
+    assert stats.events_kept == 2
+    assert stats.skipped_invalid == 1
+    assert any("1.3.0" in message for message in stats.sample_errors)
+
+
 def test_a_line_that_is_not_json_is_counted_not_raised(
     tmp_path: Path, contract: Contract
 ) -> None:

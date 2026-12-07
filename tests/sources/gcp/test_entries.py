@@ -173,6 +173,24 @@ def test_convert_propagates_unexpected_runtime_error(
         convert_entries([entry0], load_contract())
 
 
+def test_convert_keeps_older_and_current_minors_and_skips_a_newer_one(
+    fixture_lines: list[dict[str, Any]], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A mixed batch keeps 1.1.0 and 1.2.0 lines and skips 1.3.0 as a version mismatch."""
+    contract = load_contract()
+
+    def versioned(index: int, version: str) -> LogEntryLike:
+        line = dict(fixture_lines[index])
+        line["contract_version"] = version
+        return as_cloud_entry(line)
+
+    entries = [versioned(0, "1.1.0"), versioned(1, "1.2.0"), versioned(2, "1.3.0")]
+    result = convert_entries(entries, contract)
+    assert len(result.events) == 2
+    assert result.skipped == 1
+    assert "version_mismatch: 1" in caplog.text
+
+
 def test_convert_batches_mixed_all_invalid_and_empty(
     fixture_lines: list[dict[str, Any]],
 ) -> None:

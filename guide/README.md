@@ -24,7 +24,7 @@
 | [Offline-test handoff](offline-test-handoff.md) | **Done** in [#73](https://github.com/SumukhaK/football-dashboard/pull/73): a suite-wide sentinel fails any test that builds a real Google client, and the two leaking crash-nav tests read sample data. |
 | [Testing gaps](testing-gaps.md) | **Current work queue.** A–D and F done (A2 read bounds, malformed logs, verified promotion, loopback demo, IST/INR); G1–G7 and H1–H4 done; E1's last reconciliation remains. |
 | [A1](A1-google-retry-verification.md) / [A2](A2-google-read-bounds.md) | **Done.** Exhausted-retry handling and finite Google read budgets; A2 holds the page-budget table. |
-| [Telemetry contract](telemetry-contract.md) | **Done / active specification.** Version 1.1.0 integrated and enforced in [#11](https://github.com/SumukhaK/football-dashboard/pull/11) and [#28](https://github.com/SumukhaK/football-dashboard/pull/28). |
+| [Telemetry contract](telemetry-contract.md) | **Done / active specification.** Version 1.2.0 (backend v2.7.0), with 1.1.0 history still readable; 1.1.0 was integrated in [#11](https://github.com/SumukhaK/football-dashboard/pull/11) and [#28](https://github.com/SumukhaK/football-dashboard/pull/28), and 1.2.0 in [#80](https://github.com/SumukhaK/football-dashboard/issues/80). |
 | [ADR 001](adr/001-owner-google-login.md) | **Accepted; implementation done.** Owner-only Google login and controlled launch. |
 | [ADR 002](adr/002-cloud-run-health-path.md) | **Accepted; implementation done.** Hosted `/health`, verified in #37. |
 

@@ -378,9 +378,10 @@ and errors into Google Cloud, keeps invite codes in Firestore, and the Android
 app's crashes are exported to BigQuery by Firebase Crashlytics.
 
 The two sides agree on [guide/telemetry-contract.md](guide/telemetry-contract.md),
-version 1.1.0. At startup the console loads the machine-readable copy in
+version 1.2.0. At startup the console loads the machine-readable copy in
 [`contract/`](contract/telemetry-events.json) and relies only on the events and
-fields it lists.
+fields it lists. Lines from older minor versions of the same major (for example
+1.1.0) are still read.
 
 ## Building it
 

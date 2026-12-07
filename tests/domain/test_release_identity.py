@@ -32,7 +32,7 @@ def test_recorded_identity_is_preserved_exactly(version: str) -> None:
     event = TelemetryEvent.from_log_line(line)
     assert getattr(event, "api_version", None) == version
     assert event.revision == line["revision"]
-    assert line["contract_version"] == "1.1.0"
+    assert line["contract_version"] == "1.2.0"
 
 
 @pytest.mark.parametrize(
