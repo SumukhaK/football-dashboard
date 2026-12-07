@@ -31,6 +31,7 @@ from app.services.assistant_calls import (
     tool_rows,
     worst_dependency,
 )
+from app.services.assistant_streaming import streaming_summary
 from app.services.currency import conversion_note, cost_label
 from app.services.events import by_event
 from app.services.stats import rate
@@ -104,6 +105,7 @@ class AssistantService:
             cost_per_answer_label=cost_label(cost_per_answer, self._settings),
             cost_conversion_note=conversion_note(self._settings),
             slowest=slowest_answers(answers),
+            streaming=streaming_summary(answers),
             truncated=MAX_QUERY_LIMIT
             in (len(answers_read), len(calls_read), len(dependencies)),
             limit=MAX_QUERY_LIMIT,

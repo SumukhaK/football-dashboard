@@ -191,6 +191,24 @@ def test_slowest_answer_without_a_request_id_has_no_link() -> None:
     assert row.link == ""
 
 
+def test_slowest_answers_carry_the_first_word_label() -> None:
+    """A streamed answer shows its first word; others show a dash or "no text"."""
+    rows = slowest_answers(
+        [
+            answer_line(NOW, duration_ms=3000, streamed=True, ttft_ms=1700),
+            answer_line(
+                NOW - timedelta(minutes=1),
+                duration_ms=2000,
+                streamed=True,
+                ttft_ms=None,
+            ),
+            answer_line(NOW - timedelta(minutes=2), duration_ms=1000),
+        ]
+    )
+
+    assert [row.first_word_label for row in rows] == ["1700 ms", "no text", "—"]
+
+
 def test_a_null_duration_ranks_last_but_stays_visible() -> None:
     """An answer with no duration is listed last, never as the fastest."""
     rows = slowest_answers(

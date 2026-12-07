@@ -7,6 +7,7 @@ every run. The story it tells, all on 2026-10-07/08 UTC:
 - the 04:00 refresh fails and falls back to the old data, and the 05:00 one works;
 - revision 00042 starts at 06:00 with every component loaded;
 - one chat retries Ollama twice then answers, one gives up after three attempts;
+- eight streamed chats report a first word, one of them after 11.2 s;
 - one account is locked out after five failed sign-ins (03:12);
 - one client is rate limited in a burst (11:40);
 - the instance runs out of memory at 17:42.
@@ -33,6 +34,7 @@ from scripts.fixture_platform import (
     platform_events,
     platform_lines,
 )
+from scripts.fixture_streams import stream_chats
 from scripts.fixture_traffic import (
     Traffic,
     account_scenarios,
@@ -58,6 +60,16 @@ CHAT_STARTS = (
         )
     ),
 )
+STREAM_STARTS = (
+    datetime(2026, 10, 8, 6, 20, tzinfo=UTC),
+    datetime(2026, 10, 8, 6, 50, tzinfo=UTC),
+    datetime(2026, 10, 8, 7, 35, tzinfo=UTC),
+    datetime(2026, 10, 8, 8, 5, tzinfo=UTC),
+    datetime(2026, 10, 8, 9, 5, tzinfo=UTC),
+    datetime(2026, 10, 8, 10, 10, tzinfo=UTC),
+    datetime(2026, 10, 8, 12, 5, tzinfo=UTC),
+    datetime(2026, 10, 8, 13, 40, tzinfo=UTC),
+)
 LOCKOUT_AT = datetime(2026, 10, 8, 3, 12, tzinfo=UTC)
 ACCOUNT_SCENARIOS_AT = datetime(2026, 10, 7, 21, 0, tzinfo=UTC)
 BURST_AT = datetime(2026, 10, 8, 11, 40, tzinfo=UTC)
@@ -82,6 +94,11 @@ def build() -> dict[str, Any]:
     traffic = Traffic(rng, ids)
     chat_lines, traces = chats(ids, rng, traffic.users, CHAT_STARTS)
     lines = platform_lines(rng) + _traffic_lines(rng, traffic) + chat_lines
+    # The streamed chats consume the generator after every existing plan, so the
+    # rest of the sample day is byte-identical to before they were added.
+    stream_lines, stream_traces = stream_chats(ids, rng, traffic.users, STREAM_STARTS)
+    lines += stream_lines
+    traces += stream_traces
     lines.sort(key=lambda line: line["timestamp"])
     return {
         "events.jsonl": lines,

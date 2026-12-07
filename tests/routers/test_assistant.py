@@ -37,6 +37,7 @@ EVENT_TIME = CLOCK_TIME - timedelta(minutes=1)
 
 HEADINGS = (
     "How questions were answered",
+    "Streaming",
     "Model calls",
     "Tools",
     "Slowest answers",
@@ -94,7 +95,7 @@ def test_assistant_page_says_when_cost_is_not_reported() -> None:
     """Ollama reports tokens but no cost, and the page never invents one."""
     body = _client().get("/assistant").text
 
-    assert "10933" in body
+    assert "24966" in body
     assert "Not reported by the current model provider" in body
     assert "0.0000" not in body
 
@@ -107,6 +108,28 @@ def test_assistant_page_offers_the_window_picker() -> None:
     assert 'hx-target="#assistant-body"' in body
     assert 'hx-push-url="/assistant?hours=' in body
     assert 'href="/assistant"' in body
+
+
+def test_streaming_section_shows_the_split_and_first_word() -> None:
+    """The fixture day shows the streamed split, first word and whole answer."""
+    body = _client().get("/assistant").text
+
+    assert "First word p50" in body
+    assert "Streamed answers" in body
+    assert "11.2 s" in body
+    assert "of" in body and "answers were streamed" in body
+
+
+def test_streaming_section_explains_an_older_window() -> None:
+    """A window with only pre-2.7.0 lines keeps the section and explains it."""
+    body = _client_over([answer_line(EVENT_TIME)]).get("/assistant").text
+
+    assert ">Streaming<" in body
+    assert (
+        "No streamed answers in this window. Streaming needs backend 2.7.0 or "
+        "later and an app version that uses it." in body
+    )
+    assert "First word p50" not in body
 
 
 def test_partial_returns_body_only() -> None:

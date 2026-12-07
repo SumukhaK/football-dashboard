@@ -12,8 +12,9 @@ import pytest
 from scripts.make_fixtures import build
 
 OUTSIDE_REQUESTS = {"component.load", "refresh.run", "data.freshness"}
+CHAT_ROUTES = {"/v2/assistant/chat", "/v2/assistant/chat/stream"}
 SPAN_NAME = re.compile(
-    r"POST /v2/assistant/chat|assistant\.(route|retrieve|embed|generate)"
+    r"POST /v2/assistant/chat(/stream)?|assistant\.(route|retrieve|embed|generate)"
     r"|assistant\.tool\.[a-z_]+|dependency\.[a-z_]+"
 )
 
@@ -72,10 +73,10 @@ def test_every_chat_has_its_trace(
         line
         for line in lines
         if line["event"] == "http.request"
-        and line["attributes"]["route"] == "/v2/assistant/chat"
+        and line["attributes"]["route"] in CHAT_ROUTES
     ]
     traces = {trace["trace_id"]: trace for trace in files["traces.json"]}
-    assert len(chats) == len(traces) == 10
+    assert len(chats) == len(traces) == 18
     assert {chat["trace_id"] for chat in chats} == set(traces)
 
 
@@ -83,7 +84,11 @@ def test_trace_spans_follow_the_contract(files: dict[str, Any]) -> None:
     for trace in files["traces.json"]:
         ids = {span["span_id"] for span in trace["spans"]}
         roots = [span for span in trace["spans"] if span["parent_id"] is None]
-        assert len(roots) == 1 and roots[0]["name"] == "POST /v2/assistant/chat"
+        assert len(roots) == 1
+        assert roots[0]["name"] in {
+            "POST /v2/assistant/chat",
+            "POST /v2/assistant/chat/stream",
+        }
         for span in trace["spans"]:
             assert SPAN_NAME.fullmatch(span["name"]), span["name"]
             assert re.fullmatch(r"[0-9a-f]{16}", span["span_id"])

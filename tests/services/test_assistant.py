@@ -37,20 +37,20 @@ SLOWEST = "ae97ba94d0eda82f8f6d05584ef8aa38"
 
 
 def test_fixture_shows_the_split_the_tool_error_and_the_gave_up_request() -> None:
-    """The sample day: 7 answers, one third of the predict calls failed."""
+    """The sample day: 15 answers, one failed predict call, one gave-up request."""
     model = fixture_service().build(window_for_hours(24, NOW))
 
-    assert model.answers == 7
+    assert model.answers == 15
     assert {row.path: row.answers for row in model.by_path} == {
         "router": 1,
-        "model": 3,
-        "model_with_tools": 3,
+        "model": 7,
+        "model_with_tools": 7,
     }
     assert [(row.reason, row.count) for row in model.abstentions] == [("low_score", 1)]
-    assert model.abstention_rate == pytest.approx(1 / 7)
+    assert model.abstention_rate == pytest.approx(1 / 15)
 
     tools = {row.tool: row for row in model.tools}
-    assert tools["predict_match"].calls == 3
+    assert tools["predict_match"].calls == 5
     assert tools["predict_match"].errors == 1
     assert tools["predict_match"].last_error == "Unknown team in the served season"
     assert model.tools[0].tool == "predict_match"
@@ -67,6 +67,10 @@ def test_fixture_shows_the_split_the_tool_error_and_the_gave_up_request() -> Non
     ]
     assert model.slowest[0].duration_ms == 73627
     assert model.slowest[0].link == f"/requests/{SLOWEST}"
+    assert model.streaming.streamed == 8
+    assert model.streaming.not_streamed == 7
+    assert model.streaming.first_word_p95_ms == 11228
+    assert model.streaming.slow is True
     assert model.truncated is False
 
 
@@ -74,10 +78,10 @@ def test_fixture_reports_tokens_and_no_cost() -> None:
     """Local Ollama reports tokens but no cost, so cost is not invented."""
     model = fixture_service().build(window_for_hours(24, NOW))
 
-    assert model.prompt.total == 10933
-    assert model.prompt.p50 == 1848
+    assert model.prompt.total == 24966
+    assert model.prompt.p50 == 1940
     assert model.prompt.p95 == 2325
-    assert model.completion.total == 1287
+    assert model.completion.total == 2950
     assert model.reported_cost is False
     assert model.cost_total is None and model.cost_per_answer is None
     assert model.usage_reported is True
