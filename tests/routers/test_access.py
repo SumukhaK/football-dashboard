@@ -53,9 +53,12 @@ def test_access_page_renders_the_chart_data_for_both_figures() -> None:
     assert '"rate_limit"' in body
 
 
-def test_the_guardrail_section_is_absent_with_the_fixtures() -> None:
-    """The fixture has no guardrail event, so the section is not rendered."""
-    assert 'aria-label="Guardrails"' not in make_client().get("/access").text
+def test_the_guardrail_section_shows_the_fixture_refusal() -> None:
+    """The one streamed safety refusal is counted on the access page."""
+    body = make_client().get("/access").text
+
+    assert 'aria-label="Guardrails"' in body
+    assert ">safety<" in body and ">refused<" in body
 
 
 def test_a_short_window_says_the_day_had_nothing() -> None:

@@ -92,6 +92,7 @@ FIXED_SEVERITY = {
     "data.freshness": "INFO",
     "assistant.answer": "INFO",
     "assistant.abstain": "INFO",
+    "guardrail.event": "INFO",
 }
 
 
@@ -170,9 +171,10 @@ def test_about_a_day_of_lines(lines: list[dict[str, Any]]) -> None:
     )
 
 
-def test_every_event_but_guardrail_appears(lines: list[dict[str, Any]]) -> None:
+def test_every_event_appears(lines: list[dict[str, Any]]) -> None:
     seen = {line["event"] for line in lines}
-    assert seen == set(_contract().events) - {"guardrail.event"}
+    assert set(_contract().events) <= seen
+    assert None in seen
 
 
 @pytest.mark.parametrize("event", sorted(ALLOWED))
@@ -192,6 +194,10 @@ def test_fallbacks_are_known_pairs(lines: list[dict[str, Any]]) -> None:
 
 def test_severity_follows_the_contract(lines: list[dict[str, Any]]) -> None:
     for line in lines:
+        if line["event"] is None:
+            # A plain line carries no event, so the contract gives it no level.
+            assert line["severity"] in {"INFO", "WARNING"}
+            continue
         expected = _expected_severity(line["event"], line["attributes"])
         assert line["severity"] == expected, line
 

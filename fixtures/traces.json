@@ -1674,5 +1674,105 @@
         "events": []
       }
     ]
+  },
+  {
+    "trace_id": "c1e31f9d6c5e3f0fd7f9b393ef5c1e45",
+    "spans": [
+      {
+        "span_id": "4cb1ac255631268c",
+        "parent_id": null,
+        "name": "POST /v2/assistant/chat/stream",
+        "start": "2026-10-08T14:55:00.000Z",
+        "end": "2026-10-08T14:55:01.618Z",
+        "attributes": {
+          "http.request.method": "POST",
+          "http.route": "/v2/assistant/chat/stream",
+          "http.response.status_code": 200
+        },
+        "events": []
+      },
+      {
+        "span_id": "edc5560fe2881eaa",
+        "parent_id": "4cb1ac255631268c",
+        "name": "assistant.route",
+        "start": "2026-10-08T14:55:00.000Z",
+        "end": "2026-10-08T14:55:00.002Z",
+        "attributes": {
+          "matched": false
+        },
+        "events": []
+      },
+      {
+        "span_id": "3650f7178abdd8fa",
+        "parent_id": "4cb1ac255631268c",
+        "name": "assistant.retrieve",
+        "start": "2026-10-08T14:55:00.002Z",
+        "end": "2026-10-08T14:55:00.117Z",
+        "attributes": {
+          "top_score": 0.78
+        },
+        "events": []
+      },
+      {
+        "span_id": "283aad65af515bf8",
+        "parent_id": "3650f7178abdd8fa",
+        "name": "assistant.embed",
+        "start": "2026-10-08T14:55:00.002Z",
+        "end": "2026-10-08T14:55:00.101Z",
+        "attributes": {},
+        "events": []
+      },
+      {
+        "span_id": "8ee089f9dd47ab75",
+        "parent_id": "283aad65af515bf8",
+        "name": "dependency.ollama_embed",
+        "start": "2026-10-08T14:55:00.002Z",
+        "end": "2026-10-08T14:55:00.101Z",
+        "attributes": {
+          "attempt": 1
+        },
+        "events": []
+      },
+      {
+        "span_id": "1c30eaf675e944f4",
+        "parent_id": "4cb1ac255631268c",
+        "name": "assistant.generate",
+        "start": "2026-10-08T14:55:00.117Z",
+        "end": "2026-10-08T14:55:01.565Z",
+        "attributes": {
+          "round": 1
+        },
+        "events": []
+      },
+      {
+        "span_id": "b11d33629c126698",
+        "parent_id": "1c30eaf675e944f4",
+        "name": "dependency.ollama_chat",
+        "start": "2026-10-08T14:55:00.117Z",
+        "end": "2026-10-08T14:55:01.565Z",
+        "attributes": {
+          "attempt": 1
+        },
+        "events": []
+      }
+    ]
+  },
+  {
+    "trace_id": "dd46df6aad81819ae7d68d7bb3faabb3",
+    "spans": [
+      {
+        "span_id": "83227f6862d94a99",
+        "parent_id": null,
+        "name": "POST /v2/assistant/chat/stream",
+        "start": "2026-10-08T16:20:00.000Z",
+        "end": "2026-10-08T16:20:00.010Z",
+        "attributes": {
+          "http.request.method": "POST",
+          "http.route": "/v2/assistant/chat/stream",
+          "http.response.status_code": 200
+        },
+        "events": []
+      }
+    ]
   }
 ]

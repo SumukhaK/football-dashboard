@@ -85,6 +85,11 @@ def relative_time(moment: datetime, now: datetime) -> str:
     return "1 day ago" if days == 1 else f"{days} days ago"
 
 
+def ist_time(moment: datetime) -> str:
+    """A short India timestamp, for example '21 Oct 00:15 IST'."""
+    return moment.astimezone(IST).strftime("%d %b %H:%M IST")
+
+
 def window_span(hours: int) -> str:
     """The window as the picker and the card comparison name it: "24h", "7d"."""
     return "7d" if hours == 168 else f"{hours}h"

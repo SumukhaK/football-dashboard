@@ -44,6 +44,29 @@
       first piece of text sent. It waits for the safety check, retrieval and any
       tool calls, so answers that use tools start later.
     </p>
+
+    <h3>Streams that ended without an answer</h3>
+    <p class="card-lead muted">
+      {{ model.unfinished.unfinished }} of {{ model.unfinished.streams }} streamed chats
+      ({{ "%.0f" | format(model.unfinished.rate * 100) }}%) ended without an answer.
+    </p>
+    {% if model.unfinished.newest %}
+    <ul class="unfinished-list">
+      {% for row in model.unfinished.newest %}
+      <li class="unfinished-row">
+        <a class="mono" href="{{ scope_url(request, (row.link)) }}">{{ row.request_id }}</a>
+        <span class="muted">{{ row.timestamp_label }}</span>
+        <span class="muted">{{ row.duration_label }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted streaming-note">
+      These requests returned HTTP 200, because the answer had started, so they
+      are not counted in the error rate. On the hosted backend this means the
+      model or the stream failed. On a local backend it can also mean the user
+      left mid-answer. Open a request to see its log lines.
+    </p>
     {% else %}
     <p class="muted">No streamed answers in this window. Streaming needs backend 2.7.0 or later and an app version that uses it.</p>
     {% endif %}

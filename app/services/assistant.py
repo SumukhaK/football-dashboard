@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from app.config import WINDOW_HOURS, Config
 from app.domain.assistant import AssistantModel
+from app.domain.assistant_streaming import UnfinishedStreams
 from app.domain.clock import Clock
 from app.domain.errors import SourceUnavailableError
 from app.domain.models import MAX_QUERY_LIMIT, EventQuery, TelemetryEvent, TimeWindow
@@ -31,7 +32,13 @@ from app.services.assistant_calls import (
     tool_rows,
     worst_dependency,
 )
-from app.services.assistant_streaming import streaming_summary
+from app.services.assistant_streaming import (
+    STREAM_ROUTE,
+    STREAM_WIDEN,
+    stream_candidates,
+    streaming_summary,
+    unfinished_streams,
+)
 from app.services.currency import conversion_note, cost_label
 from app.services.events import by_event
 from app.services.stats import rate
@@ -73,9 +80,8 @@ class AssistantService:
 
     def build(self, window: TimeWindow) -> AssistantModel:
         """Return the assistant model for the given window."""
-        answers_read = self._read(window, ANSWER_EVENTS)
-        calls_read = self._read(window, CALL_EVENTS)
-        dependencies = self._read(window, DEPENDENCY_EVENTS)
+        answers_read, calls_read, dependencies = self._page_reads(window)
+        unfinished, stream_reads = self._unfinished(window, answers_read)
         answers = by_event(answers_read, "assistant.answer")
         abstains = by_event(answers_read, "assistant.abstain")
         paths = path_rows(answers)
@@ -106,9 +112,20 @@ class AssistantService:
             cost_conversion_note=conversion_note(self._settings),
             slowest=slowest_answers(answers),
             streaming=streaming_summary(answers),
+            unfinished=unfinished,
             truncated=MAX_QUERY_LIMIT
-            in (len(answers_read), len(calls_read), len(dependencies)),
+            in (len(answers_read), len(calls_read), len(dependencies), *stream_reads),
             limit=MAX_QUERY_LIMIT,
+        )
+
+    def _page_reads(
+        self, window: TimeWindow
+    ) -> tuple[list[TelemetryEvent], list[TelemetryEvent], list[TelemetryEvent]]:
+        """The page's three event reads, in the order the model uses them."""
+        return (
+            self._read(window, ANSWER_EVENTS),
+            self._read(window, CALL_EVENTS),
+            self._read(window, DEPENDENCY_EVENTS),
         )
 
     def _read(
@@ -116,4 +133,44 @@ class AssistantService:
     ) -> list[TelemetryEvent]:
         """Read only the wanted event types in the window, newest first."""
         query = EventQuery(window=window, events=events, limit=MAX_QUERY_LIMIT)
+        return self._source.events(query)
+
+    def _unfinished(
+        self, window: TimeWindow, answers: list[TelemetryEvent]
+    ) -> tuple[UnfinishedStreams, tuple[int, int]]:
+        """Read the stream requests and resolve those that did answer."""
+        requests = self._stream_requests(window)
+        candidates, _ = stream_candidates(requests, answers)
+        follow_up = self._follow_up(window, candidates)
+        summary = unfinished_streams(requests, answers, follow_up, window)
+        return summary, (len(requests), len(follow_up))
+
+    def _stream_requests(self, window: TimeWindow) -> list[TelemetryEvent]:
+        """The 2xx stream requests in the window, newest first."""
+        query = EventQuery(
+            window=window,
+            events=("http.request",),
+            route=STREAM_ROUTE,
+            min_status=200,
+            max_status=300,
+            limit=MAX_QUERY_LIMIT,
+        )
+        return self._source.events(query)
+
+    def _follow_up(
+        self, window: TimeWindow, candidates: tuple[str, ...]
+    ) -> list[TelemetryEvent]:
+        """The answer or refusal of each candidate, over a slightly wider window."""
+        if not candidates:
+            return []
+        widened = TimeWindow(
+            start=window.start - STREAM_WIDEN,
+            end=window.end,
+        )
+        query = EventQuery(
+            window=widened,
+            events=("assistant.answer", "guardrail.event"),
+            request_ids=candidates,
+            limit=MAX_QUERY_LIMIT,
+        )
         return self._source.events(query)

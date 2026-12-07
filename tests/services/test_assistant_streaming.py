@@ -7,19 +7,29 @@ against a list whose order can be counted by hand.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 
 from app.domain.assistant import PATH_ORDER, SLOW_FIRST_WORD_MS
-from app.domain.models import TelemetryEvent
+from app.domain.models import TelemetryEvent, TimeWindow
 from app.services.assistant_answers import answered_path_rows, latency_rows, path_rows
 from app.services.assistant_streaming import (
+    CANDIDATE_LIMIT,
     first_word_label,
     first_word_ms,
     is_slow_first_word,
     is_streamed,
     streaming_summary,
+    unfinished_streams,
 )
 
-from .assistant_helpers import NOW, answer_line
+from .assistant_helpers import (
+    NOW,
+    answer_line,
+    guardrail_line,
+    stream_request_line,
+)
+
+WINDOW = TimeWindow(start=NOW - timedelta(hours=1), end=NOW)
 
 # The twelve first-word values quoted from the staging e2e report.
 STAGING_TTFTS = [
@@ -173,3 +183,97 @@ def test_a_row_with_no_first_word_still_lists_its_whole_answer() -> None:
     assert row.first_word_p50_label == "no data"
     assert row.whole_p50_label == "4.2 s"
     assert row.slow is False
+
+
+def test_an_answered_stream_is_not_unfinished() -> None:
+    """A stream request whose answer is in the window is not counted."""
+    request = stream_request_line(NOW - timedelta(minutes=5), "rid-answered")
+    answer = answer_line(
+        NOW - timedelta(minutes=4),
+        request_id="rid-answered",
+        streamed=True,
+        ttft_ms=900,
+    )
+    summary = unfinished_streams([request], [answer], [], WINDOW)
+
+    assert summary.streams == 1
+    assert summary.unfinished == 0
+    assert summary.rate == 0
+    assert summary.newest == ()
+
+
+def test_a_safety_refusal_is_not_unfinished() -> None:
+    """A refusal is an answer the user saw, so it is not a broken stream."""
+    request = stream_request_line(NOW - timedelta(minutes=5), "rid-refused")
+    refusal = guardrail_line(NOW - timedelta(minutes=4), "rid-refused", kind="safety")
+    summary = unfinished_streams([request], [], [refusal], WINDOW)
+
+    assert summary.streams == 1
+    assert summary.unfinished == 0
+
+
+def test_a_history_guardrail_alone_does_not_resolve_the_stream() -> None:
+    """Only a safety guardrail is a refusal; a history trim is not an answer."""
+    request = stream_request_line(NOW - timedelta(minutes=5), "rid-history")
+    trimmed = guardrail_line(NOW - timedelta(minutes=4), "rid-history", kind="history")
+    summary = unfinished_streams([request], [], [trimmed], WINDOW)
+
+    assert summary.unfinished == 1
+
+
+def test_a_stream_with_no_answer_is_counted_and_linked() -> None:
+    """An open stream is counted, linked and shown with its time and duration."""
+    request = stream_request_line(NOW - timedelta(minutes=5), "rid-open", 5200)
+    summary = unfinished_streams([request], [], [], WINDOW)
+
+    assert summary.streams == 1
+    assert summary.unfinished == 1
+    assert summary.rate == 1
+    row = summary.newest[0]
+    assert row.request_id == "rid-open"
+    assert row.link == "/requests/rid-open"
+    assert row.timestamp_label.endswith("IST")
+    assert row.duration_label == "5.2 s"
+    assert summary.requests_link is not None
+    assert "route=%2Fv2%2Fassistant%2Fchat%2Fstream" in summary.requests_link
+
+
+def test_an_answer_found_only_by_the_follow_up_read_resolves_the_stream() -> None:
+    """An answer just before the window still proves the stream finished."""
+    request = stream_request_line(WINDOW.start + timedelta(minutes=1))
+    answer = answer_line(
+        WINDOW.start - timedelta(minutes=2), request_id=request.request_id or ""
+    )
+    summary = unfinished_streams([request], [], [answer], WINDOW)
+
+    assert summary.unfinished == 0
+
+
+def test_an_empty_window_has_no_rate() -> None:
+    """No streamed chat means no rate, not a division by zero."""
+    summary = unfinished_streams([], [], [], WINDOW)
+
+    assert summary.streams == 0 and summary.unfinished == 0
+    assert summary.rate is None
+    assert summary.newest == ()
+    assert summary.truncated is False
+
+
+def test_the_ten_newest_are_ordered_with_request_id_ties() -> None:
+    """Newest first, and rows sharing a timestamp are ordered by request id."""
+    ids = [f"r{index:02d}" for index in range(12)]
+    requests = [stream_request_line(NOW - timedelta(minutes=1), rid) for rid in ids]
+    summary = unfinished_streams(requests, [], [], WINDOW)
+
+    assert [row.request_id for row in summary.newest] == sorted(ids, reverse=True)[:10]
+
+
+def test_the_candidate_cap_sets_truncated() -> None:
+    """More than the candidate limit is read as partial, not as a short list."""
+    ids = [f"r{index:03d}" for index in range(CANDIDATE_LIMIT + 1)]
+    requests = [stream_request_line(NOW - timedelta(minutes=1), rid) for rid in ids]
+    summary = unfinished_streams(requests, [], [], WINDOW)
+
+    assert summary.truncated is True
+    assert summary.unfinished == CANDIDATE_LIMIT
+    assert len(summary.newest) == 10

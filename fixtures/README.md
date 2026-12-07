@@ -30,9 +30,10 @@ values of `contract/telemetry-events.json` and `guide/telemetry-contract.md`.
 - Revision `football-api-00042-wum` starts at 06:00 with every component loaded.
 - One chat retries Ollama twice then answers, one gives up after three
   attempts, one hits the tool round limit and answers without tools.
-- Eight chats after 06:00 stream their answer and report a first word: four
+- Ten chats after 06:00 stream their answer. Eight report a first word: four
   model-path answers around 1.1 to 1.5 s, three tool answers around 2.2 to 3.7 s,
-  and one slow tool answer at 11.2 s.
+  and one slow tool answer at 11.2 s. One is refused by the safety check, and one
+  fails mid-answer with a plain WARNING line and no `answer`. Both return 200.
 - One account is locked out after five failed sign-ins (03:12).
 - One client is rate limited in a burst of 30 requests (11:40).
 - The instance runs out of memory at 17:42.

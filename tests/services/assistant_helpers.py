@@ -105,6 +105,53 @@ def _answer_fields(
     return fields
 
 
+STREAM_ROUTE = "/v2/assistant/chat/stream"
+
+
+def stream_request_line(
+    moment: datetime,
+    request_id: str = REQUEST,
+    duration_ms: float = 5200,
+) -> TelemetryEvent:
+    """Build the closing http.request line of one streamed chat."""
+    return TelemetryEvent(
+        timestamp=moment,
+        severity="INFO",
+        event="http.request",
+        message="Request handled",
+        request_id=request_id,
+        trace_id=None,
+        span_id=None,
+        revision=None,
+        attributes={
+            "method": "POST",
+            "route": STREAM_ROUTE,
+            "status": 200,
+            "duration_ms": duration_ms,
+            "error_code": None,
+        },
+    )
+
+
+def guardrail_line(
+    moment: datetime,
+    request_id: str = REQUEST,
+    kind: str = "safety",
+) -> TelemetryEvent:
+    """Build a guardrail.event line, safety by default."""
+    return TelemetryEvent(
+        timestamp=moment,
+        severity="INFO",
+        event="guardrail.event",
+        message="Safety check decided",
+        request_id=request_id,
+        trace_id=None,
+        span_id=None,
+        revision=None,
+        attributes={"kind": kind, "outcome": "refused"},
+    )
+
+
 def abstain_line(
     moment: datetime, reason: str | None = "low_score", request_id: str | None = REQUEST
 ) -> TelemetryEvent:

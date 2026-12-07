@@ -38,6 +38,7 @@ EVENT_TIME = CLOCK_TIME - timedelta(minutes=1)
 HEADINGS = (
     "How questions were answered",
     "Streaming",
+    "Streams that ended without an answer",
     "Model calls",
     "Tools",
     "Slowest answers",
@@ -130,6 +131,25 @@ def test_streaming_section_explains_an_older_window() -> None:
         "later and an app version that uses it." in body
     )
     assert "First word p50" not in body
+    assert "Streams that ended without an answer" not in body
+
+
+def test_unfinished_streams_section_counts_and_links_the_request() -> None:
+    """The fixture day has one 200 stream with no answer, linked to its detail."""
+    body = _client().get("/assistant").text
+
+    assert "1 of 10 streamed chats" in body
+    assert "ended without an answer" in body
+    assert 'class="mono" href="/requests/' in body
+
+
+def test_the_model_calls_note_appears_only_with_streamed_answers() -> None:
+    """The note explains a streamed call's timing only when there are streams."""
+    streamed = _client().get("/assistant").text
+    older = _client_over([answer_line(EVENT_TIME)]).get("/assistant").text
+
+    assert "counted under 'Streams that ended without an answer'" in streamed
+    assert "counted under 'Streams that ended without an answer'" not in older
 
 
 def test_partial_returns_body_only() -> None:

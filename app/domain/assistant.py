@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.domain.assistant_streaming import StreamingSummary
+from app.domain.assistant_streaming import StreamingSummary, UnfinishedStreams
 from app.domain.models import TimeWindow
 
 # The answer paths the contract names, in the order the stacked bar shows them.
@@ -199,6 +199,7 @@ class AssistantModel:
     cost_conversion_note: str | None
     slowest: tuple[SlowestAnswer, ...]
     streaming: StreamingSummary
+    unfinished: UnfinishedStreams
     truncated: bool = False
     limit: int = 0
 

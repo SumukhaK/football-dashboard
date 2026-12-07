@@ -43,3 +43,25 @@ class StreamingSummary:
     def has_streams(self) -> bool:
         """Whether any answer in the window went out on the stream."""
         return self.streamed > 0
+
+
+@dataclass(frozen=True)
+class UnfinishedStream:
+    """One 2xx streamed chat that produced no answer or safety refusal."""
+
+    request_id: str
+    link: str
+    timestamp_label: str
+    duration_label: str
+
+
+@dataclass(frozen=True)
+class UnfinishedStreams:
+    """The streamed chats that ended without an answer, and their share."""
+
+    streams: int
+    unfinished: int
+    rate: float | None
+    newest: tuple[UnfinishedStream, ...]
+    requests_link: str | None
+    truncated: bool

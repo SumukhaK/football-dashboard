@@ -90,31 +90,39 @@ def fixture_client(lines: list[dict[str, Any]]) -> FakeLoggingClient:
 
 
 def test_the_page_names_the_events_and_the_window_it_reads() -> None:
-    """Each of the three reads asks for its own events inside the window."""
+    """Each base read asks for its own events inside the window."""
     client = FakeLoggingClient()
     build_model(client)
 
     filters = [call["filter_"] for call in client.calls]
-    assert [ANSWER_FILTER in f for f in filters] == [True, False, False]
-    assert [CALL_FILTER in f for f in filters] == [False, True, False]
-    assert [DEPENDENCY_FILTER in f for f in filters] == [False, False, True]
+    assert [ANSWER_FILTER in f for f in filters] == [True, False, False, False]
+    assert [CALL_FILTER in f for f in filters] == [False, True, False, False]
+    assert [DEPENDENCY_FILTER in f for f in filters] == [False, False, True, False]
+    stream_filter = filters[3]
+    assert 'jsonPayload.event=("http.request")' in stream_filter
+    assert 'jsonPayload.attributes.route="/v2/assistant/chat/stream"' in stream_filter
+    assert "jsonPayload.attributes.status>=200" in stream_filter
     for clause in filters:
         assert 'timestamp>="2026-10-07T18:00:00.000Z"' in clause
         assert 'timestamp<"2026-10-08T18:00:00.000Z"' in clause
 
 
-def test_a_page_load_is_three_cloud_logging_reads(
+def test_a_page_load_is_five_cloud_logging_reads(
     fixture_lines: list[dict[str, Any]],
 ) -> None:
-    """One read per group of sections, each capped at the query limit."""
+    """Three sections, one stream scan and one follow-up, each capped."""
     client = fixture_client(fixture_lines)
     build_model(client)
 
-    assert len(client.calls) == 3
+    assert len(client.calls) == 5
     for call in client.calls:
         assert call["max_results"] == MAX_QUERY_LIMIT
         assert call["page_size"] == PAGE_SIZE
         assert call["order_by"] == "timestamp desc"
+    follow_up = client.calls[4]["filter_"]
+    assert 'jsonPayload.event=("assistant.answer" OR "guardrail.event")' in follow_up
+    assert "jsonPayload.request_id=" in follow_up
+    assert 'timestamp>="2026-10-07T17:55:00.000Z"' in follow_up
 
 
 def test_the_fixture_day_reads_the_same_through_cloud_logging(

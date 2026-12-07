@@ -8,18 +8,33 @@ a source, so a 1.2.0 field can be tested on hand-written lines.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
 
 from app.domain.assistant import SLOW_FIRST_WORD_MS
-from app.domain.assistant_streaming import FirstWordRow, StreamingSummary
-from app.domain.models import TelemetryEvent
+from app.domain.assistant_streaming import (
+    FirstWordRow,
+    StreamingSummary,
+    UnfinishedStream,
+    UnfinishedStreams,
+)
+from app.domain.models import TelemetryEvent, TimeWindow
 from app.services.events import duration_ms, text
-from app.services.labels import display_name, format_duration_ms
+from app.services.labels import display_name, format_duration_ms, ist_time
+from app.services.links import request_detail_link, requests_link
 from app.services.path_tones import path_key, path_tone
 from app.services.stats import percentile, rate
 
 UNKNOWN = "<unknown>"
 NO_TEXT = "no text"
 NOT_STREAMED = "—"
+STREAM_ROUTE = "/v2/assistant/chat/stream"
+# Cloud Logging charges one call per 100 ids, so a page caps the candidates.
+CANDIDATE_LIMIT = 200
+# The list under the first-word table stays scannable at ten rows.
+NEWEST_UNFINISHED = 10
+# The answer line is written before http.request, so a stream starting just
+# before the window may have its answer just outside it.
+STREAM_WIDEN = timedelta(minutes=5)
 
 
 def is_streamed(answer: TelemetryEvent) -> bool:
@@ -112,3 +127,78 @@ def _row(path: str, answers: Sequence[TelemetryEvent], tone: str) -> FirstWordRo
 def _path(answer: TelemetryEvent) -> str:
     """The answer's path, or the unknown marker when it reported none."""
     return text(answer.attributes.get("path")) or UNKNOWN
+
+
+def stream_candidates(
+    stream_requests: Sequence[TelemetryEvent], answers: Sequence[TelemetryEvent]
+) -> tuple[tuple[str, ...], bool]:
+    """2xx stream ids with no answer in the window, newest first and capped."""
+    answered = {
+        answer.request_id
+        for answer in answers
+        if answer.event == "assistant.answer" and answer.request_id is not None
+    }
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for request in sorted(stream_requests, key=_newest_key, reverse=True):
+        request_id = request.request_id
+        if request_id is None or request_id in answered or request_id in seen:
+            continue
+        seen.add(request_id)
+        ordered.append(request_id)
+    return tuple(ordered[:CANDIDATE_LIMIT]), len(ordered) > CANDIDATE_LIMIT
+
+
+def unfinished_streams(
+    stream_requests: Sequence[TelemetryEvent],
+    answers: Sequence[TelemetryEvent],
+    follow_up: Sequence[TelemetryEvent],
+    window: TimeWindow,
+) -> UnfinishedStreams:
+    """Join streams with their answer or refusal; the rest ended unfinished."""
+    candidates, capped = stream_candidates(stream_requests, answers)
+    resolved = {
+        event.request_id
+        for event in follow_up
+        if event.request_id is not None and _resolves(event)
+    }
+    open_ids = [request_id for request_id in candidates if request_id not in resolved]
+    by_id = {
+        request.request_id: request
+        for request in stream_requests
+        if request.request_id is not None
+    }
+    return UnfinishedStreams(
+        streams=len(by_id),
+        unfinished=len(open_ids),
+        rate=rate(len(open_ids), len(by_id)),
+        newest=tuple(
+            _unfinished_row(by_id[request_id])
+            for request_id in open_ids[:NEWEST_UNFINISHED]
+        ),
+        requests_link=requests_link(window, "/requests", route=STREAM_ROUTE),
+        truncated=capped,
+    )
+
+
+def _resolves(event: TelemetryEvent) -> bool:
+    """An answer, or a safety refusal, is an ending the user saw."""
+    if event.event == "assistant.answer":
+        return True
+    return event.event == "guardrail.event" and event.attributes.get("kind") == "safety"
+
+
+def _unfinished_row(request: TelemetryEvent) -> UnfinishedStream:
+    """One open stream's detail link, IST time and whole-request duration."""
+    request_id = request.request_id or ""
+    return UnfinishedStream(
+        request_id=request_id,
+        link=request_detail_link(request_id) if request_id else "",
+        timestamp_label=ist_time(request.timestamp),
+        duration_label=format_duration_ms(duration_ms(request)),
+    )
+
+
+def _newest_key(event: TelemetryEvent) -> tuple[datetime, str]:
+    """Newest first; rows sharing a timestamp are ordered by request id."""
+    return (event.timestamp, event.request_id or "")
